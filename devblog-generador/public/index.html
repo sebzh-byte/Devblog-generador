@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generador de páginas estáticas · Mi dev-blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito:wght@500;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="vinyl"></span><div><b>Mi dev-blog</b><small>API de generación de páginas estáticas</small></div></div>
+    <nav><a href="#blog">Blog completo</a><a href="#nota">Una página</a><a href="#api">API</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <h1>Del blog a HTML estático</h1>
+      <p>Convierte las notas de tu dev-blog en páginas HTML listas para publicar en cualquier hosting, sin servidor ni base de datos.</p>
+    </section>
+
+    <section class="card" id="blog">
+      <h2>1. Generar el blog completo</h2>
+      <p class="muted">Lee las notas publicadas desde la API del blog y arma un sitio con portada, una página por nota y su hoja de estilos.</p>
+      <label for="src">Dirección del blog</label>
+      <input id="src" placeholder="https://tu-blog.vercel.app">
+      <div class="btns">
+        <button id="prevBlog">Vista previa</button>
+        <button id="listBlog" class="alt">Ver archivos</button>
+        <button id="zipBlog" class="alt">Descargar .zip</button>
+      </div>
+      <div id="msgBlog" class="msg"></div>
+      <pre id="files" hidden></pre>
+      <iframe id="frameBlog" class="prev" hidden title="Vista previa del blog estático"></iframe>
+    </section>
+
+    <section class="card" id="nota">
+      <h2>2. Generar una página suelta</h2>
+      <p class="muted">Escribe en Markdown (igual que en el editor del blog) y obtén una página HTML.</p>
+      <div class="row2">
+        <div><label for="t">Título</label><input id="t" value="Mi primera página estática"></div>
+        <div><label for="a">Autor(a)</label><input id="a" value="Naomi Sarabia Gómez"></div>
+      </div>
+      <div class="row2">
+        <div><label for="x">Resumen</label><input id="x" value="Generada con la API del dev-blog"></div>
+        <div><label for="g">Etiquetas (separadas por comas)</label><input id="g" value="api, html"></div>
+      </div>
+      <label for="c">Contenido (Markdown)</label>
+      <textarea id="c">## Hola 👋
+
+Esta página la generó la **API de generación de páginas estáticas**.
+
+- Recibe el texto en Markdown
+- Lo convierte en HTML
+- Regresa una página lista para publicar
+
+:::nota
+También entiende los bloques especiales del blog.
+:::
+
+```js
+fetch('/api/page', { method: 'POST', body: JSON.stringify({ title, content }) })
+```</textarea>
+      <div class="btns"><button id="prevPage">Vista previa</button><button id="dlPage" class="alt">Descargar .html</button></div>
+      <div id="msgPage" class="msg"></div>
+      <iframe id="framePage" class="prev" hidden title="Vista previa de la página"></iframe>
+    </section>
+
+    <section class="card" id="api">
+      <h2>Rutas de la API</h2>
+      <table>
+        <tr><th>Método</th><th>Ruta</th><th>Qué hace</th></tr>
+        <tr><td><span class="m post">POST</span></td><td><code>/api/page</code></td><td>JSON <code>{ title, content }</code> → página HTML (<code>?download=1</code> la descarga)</td></tr>
+        <tr><td><span class="m get">GET</span></td><td><code>/api/site?source=URL</code></td><td>Blog completo como <code>.zip</code> estático</td></tr>
+        <tr><td><span class="m get">GET</span></td><td><code>/api/site?source=URL&amp;format=json</code></td><td>Lista de archivos que se generan</td></tr>
+        <tr><td><span class="m get">GET</span></td><td><code>/api/preview?source=URL</code></td><td>Vista previa de la portada (<code>&amp;slug=</code> para una nota)</td></tr>
+        <tr><td><span class="m get">GET</span></td><td><code>/api/health</code></td><td>Estado del servicio</td></tr>
+      </table>
+    </section>
+  </main>
+  <footer>Mi dev-blog · API de generación de páginas estáticas</footer>
+<script>
+const $ = (s) => document.querySelector(s);
+const saved = localStorage.getItem('gen-src'); if (saved) $('#src').value = saved;
+fetch('/api/health').then((r) => r.json()).then((h) => { if (!$('#src').value && h.defaultSource) $('#src').value = h.defaultSource; }).catch(() => {});
+const src = () => { const v = $('#src').value.trim(); try { localStorage.setItem('gen-src', v); } catch {} return encodeURIComponent(v); };
+const msg = (el, t, err) => { el.textContent = t; el.className = 'msg' + (err ? ' err' : ''); };
+
+$('#prevBlog').onclick = async () => {
+  msg($('#msgBlog'), 'Leyendo el blog…');
+  const r = await fetch('/api/site?format=json&source=' + src());
+  const d = await r.json();
+  if (!r.ok) return msg($('#msgBlog'), d.error, true);
+  msg($('#msgBlog'), `Listo: ${d.posts} notas → ${d.files.length} archivos.`);
+  $('#frameBlog').hidden = false; $('#frameBlog').src = '/api/preview?source=' + src();
+};
+$('#listBlog').onclick = async () => {
+  const r = await fetch('/api/site?format=json&source=' + src());
+  const d = await r.json();
+  if (!r.ok) return msg($('#msgBlog'), d.error, true);
+  $('#files').hidden = false;
+  $('#files').textContent = d.files.map((f) => `${f.path.padEnd(40)} ${(f.bytes / 1024).toFixed(1)} KB`).join('\n');
+};
+$('#zipBlog').onclick = () => { location.href = '/api/site?source=' + src(); };
+
+const pageBody = () => JSON.stringify({ title: $('#t').value, author: $('#a').value, excerpt: $('#x').value, tags: $('#g').value, content: $('#c').value });
+$('#prevPage').onclick = async () => {
+  const r = await fetch('/api/page', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pageBody() });
+  if (!r.ok) return msg($('#msgPage'), (await r.json()).error, true);
+  msg($('#msgPage'), '');
+  $('#framePage').hidden = false; $('#framePage').srcdoc = await r.text();
+};
+$('#dlPage').onclick = async () => {
+  const r = await fetch('/api/page?download=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pageBody() });
+  if (!r.ok) return msg($('#msgPage'), (await r.json()).error, true);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = ($('#t').value || 'pagina').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-') + '.html';
+  a.click();
+};
+</script>
+</body>
+</html>
